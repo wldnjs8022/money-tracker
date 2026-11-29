@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko" class="h-full antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="나만의 데스크톱 가계부" />
+    <!-- Matches --page in globals.css so the browser chrome blends with the dot-grid frame. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f1ec" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f0e" />
+    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <title>가계부</title>
+    <script>
+      // Set the theme class before the first paint, the way src/lib/theme.tsx reads it (key "theme",
+      // "light" | "dark", missing = follow the system), so a dark-mode user never sees a white flash.
+      (function () {
+        try {
+          var stored = localStorage.getItem("theme");
+          var dark =
+            stored === "dark" ||
+            ((!stored || stored === "system") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.add(dark ? "dark" : "light");
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-full">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

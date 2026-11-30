@@ -1,16 +1,27 @@
+# Local MySQL for the Spring Boot backend. Development credentials only.
 services:
-  db:
-    image: postgres:18
-    container_name: money-tracker-db
+  mysql:
+    image: mysql:8.4
+    container_name: money-tracker-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_USER: money
-      POSTGRES_PASSWORD: money
-      POSTGRES_DB: money
+      MYSQL_DATABASE: money
+      MYSQL_USER: money
+      MYSQL_PASSWORD: money
+      MYSQL_ROOT_PASSWORD: money-root
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
     ports:
-      - "5433:5432"
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-umoney", "-pmoney"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
     volumes:
-      - money-tracker-db:/var/lib/postgresql
+      - money-tracker-mysql:/var/lib/mysql
 
 volumes:
-  money-tracker-db:
+  money-tracker-mysql:

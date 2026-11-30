@@ -1,0 +1,91 @@
+# Local secrets (JWT_SECRET, ANTHROPIC_API_KEY, ...) go in backend/.env, which git ignores.
+spring:
+  application:
+    name: money-tracker
+  config:
+    # backend/.env, whether the server starts in backend/ (dev.sh, Gradle) or in the repo root (java -jar).
+    import: optional:file:.env[.properties],optional:file:backend/.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/money?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:money}
+    password: ${DB_PASSWORD:money}
+    hikari:
+      # A write that waits this long for another one (UserLock) gives up with a 409. Shorter than the
+      # pool's own wait (30 s): writes queued behind a long one give their connections back first.
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        default_batch_fetch_size: 100
+  flyway:
+    enabled: true
+  # The biggest real body (a category with 50 keywords) is about 2,000 characters and 65 tokens.
+  # These caps bound what one request can make Jackson build; past them it is a 400.
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 65536
+          max-string-length: 10000
+          max-token-count: 1000
+          max-nesting-depth: 32
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  port: ${PORT:8080}
+  # Behind a reverse proxy, FORWARD_HEADERS=native takes the client address from X-Forwarded-For,
+  # trusted only from TRUSTED_PROXIES (default: this machine), so rate limits count clients, not the proxy.
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+  tomcat:
+    remoteip:
+      # Comma-separated CIDR ranges (ForwardedHeadersCheck refuses anything else under native).
+      internal-proxies: ${TRUSTED_PROXIES:127.0.0.0/8, ::1/128}
+    # Nothing posts forms: a bigger form body is refused (400) before it is read.
+    max-http-form-post-size: 1KB
+    # Platform threads, not virtual ones: at most this many requests run at once and the rest wait
+    # unread, so a burst can't hold more parsed bodies than the heap has room for. A request keeps its
+    # thread while its body arrives, so the proxy in front should buffer bodies (README).
+    threads:
+      max: 200
+  error:
+    include-message: never
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+app:
+  jwt:
+    # At least 32 bytes. Generate with: openssl rand -base64 32
+    secret: ${JWT_SECRET:}
+    ttl: 30d
+    # A session older than this gets a fresh cookie on its next GET (sliding expiry).
+    refresh-after: 1d
+  cookie:
+    name: mt_session
+    secure: ${COOKIE_SECURE:false}
+  ai:
+    api-key: ${ANTHROPIC_API_KEY:}
+    auth-token: ${ANTHROPIC_AUTH_TOKEN:}
+    model: ${AI_MODEL:claude-opus-5-5}
+    # AI quick-entry calls a day for the whole server, 0 for none. It holds even with RATE_LIMIT=false.
+    daily-limit: ${AI_DAILY_LIMIT:500}
+  rate-limit:
+    # Per-address and per-user limits (RateLimitFilter); false leaves only the AI budget above.
+    enabled: ${RATE_LIMIT:true}
+  seed: false
+
+logging:
+  level:
+    org.hibernate.SQL: warn
